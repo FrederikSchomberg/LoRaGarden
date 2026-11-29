@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { beispielDaten } from "../data/mockData";
-import { setzeSensorIntervall } from "../api";
+import { holeSensorIntervall, setzeSensorIntervall } from "../api";
+import type { SensorIntervall } from "../api";
 import radioTowerIcon from "../assets/radio-tower.svg";
 
 const sensoren = beispielDaten.beds.flatMap((beet) =>
@@ -18,7 +19,44 @@ export function SensorIntervalControl() {
   const [sendet, setSendet] = useState(false);
   const [hinweis, setHinweis] = useState("");
   const [fehler, setFehler] = useState(false);
+  const [aktuellesIntervall, setAktuellesIntervall] =
+    useState<SensorIntervall | null>(null);
 
+  const [intervallLaedt, setIntervallLaedt] = useState(true);
+  const [intervallFehler, setIntervallFehler] = useState("");
+
+  // intervall bei wechsel des sensors neu laden
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setIntervallLaedt(true);
+    setAktuellesIntervall(null);
+    setIntervallFehler("");
+
+    holeSensorIntervall(sensorId, controller.signal)
+      .then((daten) => {
+        if (!controller.signal.aborted) {
+          setAktuellesIntervall(daten);
+        }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setIntervallFehler(
+            error instanceof Error
+              ? error.message
+              : "Intervall konnte nicht geladen werden.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIntervallLaedt(false);
+        }
+      });
+
+    // alte anfrage abbrechen wenn der sensor gewechselt wird
+    return () => controller.abort();
+  }, [sensorId]);
   const intervallSenden = async () => {
     const sensor = sensoren.find((eintrag) => eintrag.id === sensorId);
     const name = sensor?.name ?? sensorId;
@@ -82,6 +120,29 @@ export function SensorIntervalControl() {
           ))}
         </select>
 
+        <div className="intern-aktuelles-intervall" role="status">
+          <span>Aktuelles Sendeintervall (geschätzt)</span>
+
+          <strong>
+            {intervallLaedt
+              ? "Wird ermittelt..."
+              : intervallFehler
+                ? "Nicht verfügbar"
+                : aktuellesIntervall?.intervall_minuten != null
+                  ? `${aktuellesIntervall.intervall_minuten} Minuten`
+                  : "Unbekannt"}
+          </strong>
+
+          <small>
+            {intervallFehler
+              ? intervallFehler
+              : intervallLaedt
+                ? "Messdaten werden geladen."
+                : aktuellesIntervall?.intervall_minuten != null
+                  ? `Ermittelt anhand der letzten ${aktuellesIntervall.anzahl_messungen} Messungen`
+                  : "Nicht genügend aktuelle oder regelmäßige Messdaten."}
+          </small>
+        </div>
         <label htmlFor="intern-intervall">Sendeintervall</label>
 
         <select

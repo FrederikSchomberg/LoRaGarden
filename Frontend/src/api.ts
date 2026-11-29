@@ -417,3 +417,32 @@ export async function setzeSensorIntervall(sensorId: string, minuten: number) {
 
   return antwort.json();
 }
+
+export type SensorIntervall = {
+  sensor_id: string;
+  intervall_minuten: number | null;
+  anzahl_messungen: number;
+  letzte_messung: string | null;
+};
+
+// aktuelles sendeintervall eines sensors abrufen
+export async function holeSensorIntervall(
+  sensorId: string,
+  signal?: AbortSignal,
+): Promise<SensorIntervall> {
+  const antwort = await fetch(
+    `${API_URL}/api/sensors/${encodeURIComponent(sensorId)}/interval`,
+    { signal },
+  );
+
+  if (!antwort.ok) {
+    const fehler = await extrahiereFehlermeldung(
+      antwort,
+      "Aktuelles Sendeintervall konnte nicht geladen werden.",
+    );
+
+    throw new Error(fehler);
+  }
+
+  return antwort.json();
+}

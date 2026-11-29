@@ -13,6 +13,7 @@ from db_connector import DBConnector
 from auth_routes import router as auth_router, _get_current_user
 from mqtt_controller import sende_intervall_downlink, DownlinkFehler
 from auth import create_default_users
+from sensor_interval import ermittle_sendeintervall
 
 
 # die ids bleiben metadaten, die influx-abfrage läuft über tag "name"
@@ -553,3 +554,28 @@ async def setze_intervall(
         ) from error
 
     return ergebnis
+
+# aktuelles sendeintervall anhand der messdaten ermitteln
+@app.get("/api/sensors/{sensor_id}/interval")
+async def get_sensor_interval(sensor_id: str):
+    sensor_id = sensor_id.upper()
+
+    if sensor_id not in SENSORS:
+        raise HTTPException(
+            status_code=404,
+            detail="Sensor nicht bekannt.",
+        )
+
+    # historische daten der letzten drei stunden holen
+    history = await run_in_threadpool(
+        query_sensor_history_from_database,
+        sensor_id,
+        "3h",
+    )
+
+    ergebnis = ermittle_sendeintervall(history)
+
+    return {
+        "sensor_id": sensor_id,
+        **ergebnis,
+    }

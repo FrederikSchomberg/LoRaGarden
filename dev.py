@@ -38,7 +38,7 @@ try:
         #installiert die npm pakete aus der package.json
         subprocess.check_call([npm, "install"], cwd=frontend)
 
-    if False:
+    if True:
         # backend starten
         print("starte backend...")
         backend_process = subprocess.Popen(

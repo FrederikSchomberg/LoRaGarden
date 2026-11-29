@@ -254,3 +254,30 @@
 .intern-karte .intern-sensor-fehler {
   color: #ff9999;
 }
+
+/* anzeige des aktuellen sendeintervalls */
+.intern-aktuelles-intervall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  margin: 4px 0 8px;
+  border: 1px solid #365948;
+  border-radius: 6px;
+  background: #183d2c;
+}
+
+.intern-aktuelles-intervall span {
+  color: #a9bcb0;
+  font-size: 0.85rem;
+}
+
+.intern-aktuelles-intervall strong {
+  color: #a9e9bb;
+  font-size: 1.4rem;
+}
+
+.intern-aktuelles-intervall small {
+  color: #a9bcb0;
+  font-size: 0.75rem;
+}

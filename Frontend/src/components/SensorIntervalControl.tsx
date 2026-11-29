@@ -13,6 +13,13 @@ const sensoren = beispielDaten.beds.flatMap((beet) =>
 
 const intervalle = [5, 10, 15, 20, 25, 30];
 
+const statusTexte = {
+  keine_aenderung: "Keine bisherige Änderung",
+  ausstehend: "Übernahme ausstehend",
+  wahrscheinlich_uebernommen: "Übernommen",
+  nicht_bestaetigt: "Nicht bestätigt",
+};
+
 export function SensorIntervalControl() {
   const [sensorId, setSensorId] = useState("0060294A");
   const [intervall, setIntervall] = useState(5);
@@ -21,6 +28,7 @@ export function SensorIntervalControl() {
   const [fehler, setFehler] = useState(false);
   const [aktuellesIntervall, setAktuellesIntervall] =
     useState<SensorIntervall | null>(null);
+  const [aktualisierung, setAktualisierung] = useState(0);
 
   const [intervallLaedt, setIntervallLaedt] = useState(true);
   const [intervallFehler, setIntervallFehler] = useState("");
@@ -28,21 +36,24 @@ export function SensorIntervalControl() {
 
   const ausgewaehlterSensor = sensoren.find((sensor) => sensor.id === sensorId);
 
-  // intervall bei wechsel des sensors neu laden
+  // intervall regelmäßig aktualisieren
   useEffect(() => {
     const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
 
     setIntervallLaedt(true);
     setAktuellesIntervall(null);
     setIntervallFehler("");
 
-    holeSensorIntervall(sensorId, controller.signal)
-      .then((daten) => {
+    const ladeIntervall = async () => {
+      try {
+        const daten = await holeSensorIntervall(sensorId, controller.signal);
+
         if (!controller.signal.aborted) {
           setAktuellesIntervall(daten);
+          setIntervallFehler("");
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!controller.signal.aborted) {
           setIntervallFehler(
             error instanceof Error
@@ -50,16 +61,25 @@ export function SensorIntervalControl() {
               : "Intervall konnte nicht geladen werden.",
           );
         }
-      })
-      .finally(() => {
+      } finally {
         if (!controller.signal.aborted) {
           setIntervallLaedt(false);
-        }
-      });
 
-    // alte anfrage abbrechen wenn der sensor gewechselt wird
-    return () => controller.abort();
-  }, [sensorId]);
+          // nach 30 sekunden erneut abfragen
+          timer = setTimeout(ladeIntervall, 30000);
+        }
+      }
+    };
+
+    void ladeIntervall();
+
+    // abfragen beim verlassen oder sensorwechsel beenden
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [sensorId, aktualisierung]);
+
   const intervallSenden = async () => {
     const sensor = sensoren.find((eintrag) => eintrag.id === sensorId);
     const name = sensor?.name ?? sensorId;
@@ -74,12 +94,16 @@ export function SensorIntervalControl() {
     setFehler(false);
 
     try {
-      await setzeSensorIntervall(sensorId, intervall);
+      const ergebnis = await setzeSensorIntervall(sensorId, intervall);
 
       setHinweis(
-        `Downlink für ${name} (${intervall} Min.) an MQTT übergeben. ` +
-          "Bitte in Grafana prüfen, ob der Sensor das neue Intervall übernommen hat.",
+        ergebnis.gespeichert === false
+          ? `Downlink für ${name} wurde gesendet, konnte aber nicht gespeichert werden.`
+          : `Downlink für ${name} (${intervall} Min.) an MQTT übergeben. Die Übernahme wird automatisch überprüft.`,
       );
+
+      // neue intervalländerung sofort abrufen
+      setAktualisierung((wert) => wert + 1);
     } catch (error) {
       setFehler(true);
 
@@ -142,6 +166,39 @@ export function SensorIntervalControl() {
                   ? `Ermittelt anhand der letzten ${aktuellesIntervall.anzahl_messungen} Messungen`
                   : "Nicht genügend aktuelle oder regelmäßige Messdaten."}
           </small>
+        </div>
+        <div className="intern-letzte-aenderung" role="status">
+          <span>Letzte angeforderte Intervalländerung</span>
+
+          {!intervallFehler &&
+          aktuellesIntervall?.sensor_id === sensorId &&
+          aktuellesIntervall.letzte_aenderung ? (
+            <>
+              <strong>
+                {aktuellesIntervall.letzte_aenderung.minuten} Minuten
+              </strong>
+
+              <small>
+                {new Date(
+                  aktuellesIntervall.letzte_aenderung.gesendet_am,
+                ).toLocaleString("de-DE")}
+              </small>
+
+              <div
+                className={`intern-aenderungsstatus ${aktuellesIntervall.aenderungsstatus}`}
+              >
+                {statusTexte[aktuellesIntervall.aenderungsstatus]}
+              </div>
+            </>
+          ) : (
+            <small>
+              {intervallLaedt
+                ? "Wird geladen..."
+                : intervallFehler
+                  ? "Nicht verfügbar."
+                  : "Noch keine Intervalländerung gespeichert."}
+            </small>
+          )}
         </div>
         <label htmlFor="intern-intervall">Sendeintervall</label>
 

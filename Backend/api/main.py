@@ -1,6 +1,7 @@
 from typing import Optional
 from contextlib import asynccontextmanager
 import re
+from datetime import datetime, timezone
 
 # pyrefly: ignore [missing-import]
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -13,7 +14,10 @@ from db_connector import DBConnector
 from auth_routes import router as auth_router, _get_current_user
 from mqtt_controller import sende_intervall_downlink, DownlinkFehler
 from auth import create_default_users
-from sensor_interval import ermittle_sendeintervall
+from sensor_interval import (
+    ermittle_sendeintervall,
+    pruefe_intervallaenderung,
+)
 
 
 # die ids bleiben metadaten, die influx-abfrage läuft über tag "name"
@@ -553,9 +557,28 @@ async def setze_intervall(
             detail=str(error),
         ) from error
 
+    # zeitpunkt der erfolgreichen mqtt-übergabe speichern
+    zeitpunkt = datetime.now(timezone.utc)
+
+    ergebnis["gesendet_am"] = zeitpunkt.isoformat()
+
+    try:
+        await run_in_threadpool(
+            db_connector.speichere_intervallaenderung,
+            sensor_id,
+            anfrage.minuten,
+            zeitpunkt,
+        )
+
+        ergebnis["gespeichert"] = True
+
+    except Exception as error:
+        print(f"intervalländerung konnte nicht gespeichert werden: {error}")
+        ergebnis["gespeichert"] = False
+
     return ergebnis
 
-# aktuelles sendeintervall anhand der messdaten ermitteln
+# aktuelles sendeintervall und letzte änderung abrufen
 @app.get("/api/sensors/{sensor_id}/interval")
 async def get_sensor_interval(sensor_id: str):
     sensor_id = sensor_id.upper()
@@ -566,7 +589,7 @@ async def get_sensor_interval(sensor_id: str):
             detail="Sensor nicht bekannt.",
         )
 
-    # historische daten der letzten drei stunden holen
+    # historische messdaten holen
     history = await run_in_threadpool(
         query_sensor_history_from_database,
         sensor_id,
@@ -575,7 +598,25 @@ async def get_sensor_interval(sensor_id: str):
 
     ergebnis = ermittle_sendeintervall(history)
 
+    # letzte gespeicherte intervalländerung holen
+    try:
+        aenderung = await run_in_threadpool(
+            db_connector.hole_letzte_intervallaenderung,
+            sensor_id,
+        )
+    except Exception as error:
+        print(f"intervalländerung konnte nicht geladen werden: {error}")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Intervalländerung konnte nicht geladen werden.",
+        ) from error
+
+    status = pruefe_intervallaenderung(history, aenderung)
+
     return {
         "sensor_id": sensor_id,
         **ergebnis,
+        "letzte_aenderung": aenderung,
+        "aenderungsstatus": status,
     }

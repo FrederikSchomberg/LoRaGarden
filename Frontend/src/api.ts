@@ -423,6 +423,17 @@ export type SensorIntervall = {
   intervall_minuten: number | null;
   anzahl_messungen: number;
   letzte_messung: string | null;
+
+  letzte_aenderung: {
+    minuten: number;
+    gesendet_am: string;
+  } | null;
+
+  aenderungsstatus:
+    | "keine_aenderung"
+    | "ausstehend"
+    | "wahrscheinlich_uebernommen"
+    | "nicht_bestaetigt";
 };
 
 // aktuelles sendeintervall eines sensors abrufen

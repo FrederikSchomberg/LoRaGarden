@@ -4,6 +4,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from influxdb_client import InfluxDBClient
+from influxdb_client import Point
+from influxdb_client.client.write_api import SYNCHRONOUS
 
 
 # lädt immer die .env aus dem api-ordner, egal von wo das projekt gestartet wird
@@ -49,6 +51,55 @@ class DBConnector:
             print(f"influxdb ist gerade nicht erreichbar: {error}")
             return False
 
+        # erfolgreiche übergabe eines downlinks speichern
+    def speichere_intervallaenderung(self, sensor_id, minuten, zeitpunkt):
+        self._check_settings()
+
+        punkt = (
+            Point("sensor_interval_changes")
+            .tag("controlled_sensor_id", sensor_id)
+            .field("requested_interval_minutes", minuten)
+            .time(zeitpunkt)
+        )
+
+        with self._client() as client:
+            with client.write_api(write_options=SYNCHRONOUS) as write_api:
+                write_api.write(
+                    bucket=self.bucket,
+                    org=self.org,
+                    record=punkt,
+                )
+
+    # letzte intervalländerung eines sensors abrufen
+    def hole_letzte_intervallaenderung(self, sensor_id):
+        self._check_settings()
+
+        query = f'''
+from(bucket: {self._text(self.bucket)})
+  |> range(start: 1970-01-01T00:00:00Z)
+  |> filter(fn: (r) => r._measurement == "sensor_interval_changes")
+  |> filter(fn: (r) => r.controlled_sensor_id == {self._text(sensor_id)})
+  |> filter(fn: (r) => r._field == "requested_interval_minutes")
+  |> group(columns: [])
+  |> sort(columns: ["_time"], desc: true)
+  |> limit(n: 1)
+'''
+
+        with self._client() as client:
+            tables = client.query_api().query(
+                query=query,
+                org=self.org,
+            )
+
+        for table in tables:
+            for record in table.records:
+                return {
+                    "minuten": int(record.get_value()),
+                    "gesendet_am": record.get_time().isoformat(),
+                }
+
+        return None
+    
     def get_latest_values_by_id(self, sensor_id):
         # holt die neuesten werte für eine einzelne sensor-id aus influx
         result = self.get_latest_values_by_ids([sensor_id])

@@ -364,3 +364,51 @@
 .intern-dialog-abbrechen:hover {
   background: #193a2b;
 }
+
+/* letzte intervalländerung */
+.intern-letzte-aenderung {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  margin: 4px 0 8px;
+  border: 1px solid #365948;
+  border-radius: 6px;
+  background: #183d2c;
+}
+
+.intern-letzte-aenderung span {
+  color: #a9bcb0;
+  font-size: 0.85rem;
+}
+
+.intern-letzte-aenderung strong {
+  color: #edf4ef;
+  font-size: 1.2rem;
+}
+
+.intern-letzte-aenderung small {
+  color: #a9bcb0;
+  font-size: 0.75rem;
+}
+
+/* status der intervalländerung */
+.intern-aenderungsstatus {
+  padding: 10px 0 2px;
+  margin-top: 6px;
+  border-top: 1px solid #365948;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.intern-aenderungsstatus.ausstehend {
+  color: #e8c879;
+}
+
+.intern-aenderungsstatus.wahrscheinlich_uebernommen {
+  color: #a9e9bb;
+}
+
+.intern-aenderungsstatus.nicht_bestaetigt {
+  color: #ef9292;
+}

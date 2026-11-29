@@ -55,3 +55,44 @@ def ermittle_sendeintervall(history):
     ergebnis["intervall_minuten"] = round(intervall / 60, 1)
 
     return ergebnis
+
+def pruefe_intervallaenderung(history, aenderung):
+    
+    # noch kein downlink gespeichert
+    if aenderung is None:
+        return "keine_aenderung"
+
+    gesendet_am = datetime.fromisoformat(
+        aenderung["gesendet_am"].replace("Z", "+00:00")
+    )
+
+    # nur messungen nach dem downlink berücksichtigen
+    neue_messungen = [
+        messung
+        for messung in history
+        if datetime.fromisoformat(
+            messung["timestamp"].replace("Z", "+00:00")
+        ) > gesendet_am
+    ]
+
+    ergebnis = ermittle_sendeintervall(neue_messungen)
+
+    aktuell = ergebnis["intervall_minuten"]
+    gewuenscht = aenderung["minuten"]
+
+    # kleine abweichungen beim sendeintervall erlauben
+    toleranz = max(0.5, gewuenscht * 0.1)
+
+    if aktuell is not None:
+        if abs(aktuell - gewuenscht) <= toleranz:
+            return "wahrscheinlich_uebernommen"
+
+    # dem sensor ausreichend zeit für neue messungen geben
+    vergangen = (
+        datetime.now(timezone.utc) - gesendet_am
+    ).total_seconds()
+
+    if vergangen > 4 * 60 * 60:
+        return "nicht_bestaetigt"
+
+    return "ausstehend"

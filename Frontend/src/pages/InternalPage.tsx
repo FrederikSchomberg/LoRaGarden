@@ -4,6 +4,7 @@ import monitorIcon from "../assets/monitor-up.svg";
 import soilSensorIcon from "../assets/soil-sensor.svg";
 import sproutIcon from "../assets/sprout.svg";
 import { SensorIntervalControl } from "../components/SensorIntervalControl";
+import { SensorIntervalHistory } from "../components/SensorIntervalHistory";
 
 type InternalPageProps = {
   onDashboardOeffnen: () => void;
@@ -93,6 +94,7 @@ export function InternalPage({
           </article>
 
           <SensorIntervalControl />
+          <SensorIntervalHistory />
         </section>
       </main>
 

@@ -417,3 +417,95 @@ export async function setzeSensorIntervall(sensorId: string, minuten: number) {
 
   return antwort.json();
 }
+
+export type SensorIntervall = {
+  sensor_id: string;
+  intervall_minuten: number | null;
+  anzahl_messungen: number;
+  letzte_messung: string | null;
+
+  letzte_aenderung: {
+    minuten: number;
+    gesendet_am: string;
+  } | null;
+
+  aenderungsstatus:
+    | "keine_aenderung"
+    | "ausstehend"
+    | "wahrscheinlich_uebernommen"
+    | "nicht_bestaetigt";
+};
+
+// aktuelles sendeintervall eines sensors abrufen
+export async function holeSensorIntervall(
+  sensorId: string,
+  signal?: AbortSignal,
+): Promise<SensorIntervall> {
+  const antwort = await fetch(
+    `${API_URL}/api/sensors/${encodeURIComponent(sensorId)}/interval`,
+    { signal },
+  );
+
+  if (!antwort.ok) {
+    const fehler = await extrahiereFehlermeldung(
+      antwort,
+      "Aktuelles Sendeintervall konnte nicht geladen werden.",
+    );
+
+    throw new Error(fehler);
+  }
+
+  return antwort.json();
+}
+
+export type IntervallHistorienEintrag = {
+  sensor_id: string;
+  sensor_name: string;
+  minuten: number;
+  benutzer: string;
+  zeitpunkt: string;
+  versandstatus:
+    | "an_broker_uebergeben"
+    | "versand_nicht_bestaetigt"
+    | "nicht_protokolliert";
+};
+
+export type IntervallHistorie = {
+  historie: IntervallHistorienEintrag[];
+  sensoren: {
+    id: string;
+    name: string;
+  }[];
+};
+
+// historie der bisherigen intervalländerungen abrufen
+export async function holeIntervallHistorie(
+  sensorId = "",
+  signal?: AbortSignal,
+): Promise<IntervallHistorie> {
+  const token = localStorage.getItem("access_token");
+
+  const parameter = sensorId
+    ? `?sensor_id=${encodeURIComponent(sensorId)}`
+    : "";
+
+  const antwort = await fetch(
+    `${API_URL}/api/sensor-interval/history${parameter}`,
+    {
+      signal,
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+  );
+
+  if (!antwort.ok) {
+    throw new Error(
+      await extrahiereFehlermeldung(
+        antwort,
+        "Intervallhistorie konnte nicht geladen werden.",
+      ),
+    );
+  }
+
+  return antwort.json();
+}

@@ -1,6 +1,7 @@
 from typing import Optional
 from contextlib import asynccontextmanager
 import re
+from datetime import datetime, timezone
 
 # pyrefly: ignore [missing-import]
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -13,18 +14,14 @@ from db_connector import DBConnector
 from auth_routes import router as auth_router, _get_current_user
 from mqtt_controller import sende_intervall_downlink, DownlinkFehler
 from auth import create_default_users
+from sensor_interval import (
+    ermittle_sendeintervall,
+    pruefe_intervallaenderung,
+)
 
 
 # die ids bleiben metadaten, die influx-abfrage läuft über tag "name"
 SENSORS = {
-    "0060294A": {
-        "city": "Bochum",
-        "area": "RUB",
-        "place": "Botanischer Garten",
-        "bed": "Ilse",
-        "bed_position": "Oben",
-        "substrate": "Sand",
-    },
     "0060294B": {
         "city": "Bochum",
         "area": "RUB",
@@ -64,7 +61,15 @@ SENSORS = {
 		"bed": "Ilse",
 		"bed_position": "Unten",
         "substrate": "Sand"
-		}
+		},
+    "0060294A": {
+            "city": "Bochum",
+            "area": "RUB",
+            "place": "Botanischer Garten",
+            "bed": "Ilse",
+            "bed_position": "Oben",
+            "substrate": "Sand",
+        }
 }
 
 
@@ -547,9 +552,147 @@ async def setze_intervall(
         )
 
     except DownlinkFehler as error:
+        # auch versuche ohne broker-bestätigung speichern
+        try:
+            await run_in_threadpool(
+                db_connector.speichere_intervallaenderung,
+                sensor_id,
+                anfrage.minuten,
+                datetime.now(timezone.utc),
+                user["username"],
+                "versand_nicht_bestaetigt",
+            )
+
+        except Exception as db_error:
+            print(f"historie konnte nicht gespeichert werden: {db_error}")
+
         raise HTTPException(
             status_code=503,
             detail=str(error),
         ) from error
 
+    # zeitpunkt der erfolgreichen mqtt-übergabe speichern
+    zeitpunkt = datetime.now(timezone.utc)
+
+    ergebnis["gesendet_am"] = zeitpunkt.isoformat()
+
+    try:
+        await run_in_threadpool(
+            db_connector.speichere_intervallaenderung,
+            sensor_id,
+            anfrage.minuten,
+            zeitpunkt,
+            user["username"],
+            "an_broker_uebergeben",
+        )
+
+        ergebnis["gespeichert"] = True
+
+    except Exception as error:
+        print(f"intervalländerung konnte nicht gespeichert werden: {error}")
+        ergebnis["gespeichert"] = False
+
     return ergebnis
+
+# aktuelles sendeintervall und letzte änderung abrufen
+@app.get("/api/sensors/{sensor_id}/interval")
+async def get_sensor_interval(sensor_id: str):
+    sensor_id = sensor_id.upper()
+
+    if sensor_id not in SENSORS:
+        raise HTTPException(
+            status_code=404,
+            detail="Sensor nicht bekannt.",
+        )
+
+    # historische messdaten holen
+    history = await run_in_threadpool(
+        query_sensor_history_from_database,
+        sensor_id,
+        "3h",
+    )
+
+    ergebnis = ermittle_sendeintervall(history)
+
+    # letzte gespeicherte intervalländerung holen
+    try:
+        aenderung = await run_in_threadpool(
+            db_connector.hole_letzte_intervallaenderung,
+            sensor_id,
+        )
+    except Exception as error:
+        print(f"intervalländerung konnte nicht geladen werden: {error}")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Intervalländerung konnte nicht geladen werden.",
+        ) from error
+
+    status = pruefe_intervallaenderung(history, aenderung)
+
+    return {
+        "sensor_id": sensor_id,
+        **ergebnis,
+        "letzte_aenderung": aenderung,
+        "aenderungsstatus": status,
+    }
+
+# historie der intervalländerungen abrufen
+@app.get("/api/sensor-interval/history")
+async def get_interval_history(
+    request: Request,
+    sensor_id: Optional[str] = Query(default=None),
+):
+    # nur berechtigte projektaccounts dürfen die historie sehen
+    user = _get_current_user(request)
+
+    if user["username"] not in ("admin", "loragarden"):
+        raise HTTPException(
+            status_code=403,
+            detail="Keine Berechtigung für die Intervallhistorie.",
+        )
+
+    # optional nach einem sensor filtern
+    if sensor_id:
+        sensor_id = sensor_id.upper()
+
+        if sensor_id not in SENSORS:
+            raise HTTPException(
+                status_code=404,
+                detail="Sensor nicht bekannt.",
+            )
+
+    try:
+        historie = await run_in_threadpool(
+            db_connector.hole_intervallhistorie,
+            sensor_id,
+        )
+
+    except Exception as error:
+        print(f"intervallhistorie konnte nicht geladen werden: {error}")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Intervallhistorie konnte nicht geladen werden.",
+        ) from error
+
+    # sensornamen anhand der vorhandenen metadaten ergänzen
+    for eintrag in historie:
+        metadaten = SENSORS.get(eintrag["sensor_id"])
+
+        eintrag["sensor_name"] = (
+            f"{metadaten['bed']} {metadaten['bed_position']}"
+            if metadaten
+            else eintrag["sensor_id"]
+        )
+
+    return {
+        "historie": historie,
+        "sensoren": [
+            {
+                "id": sid,
+                "name": f"{daten['bed']} {daten['bed_position']}",
+            }
+            for sid, daten in SENSORS.items()
+        ],
+    }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { beispielDaten } from "../data/mockData";
 import { holeSensorIntervall, setzeSensorIntervall } from "../api";
 import type { SensorIntervall } from "../api";
@@ -24,6 +24,9 @@ export function SensorIntervalControl() {
 
   const [intervallLaedt, setIntervallLaedt] = useState(true);
   const [intervallFehler, setIntervallFehler] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const ausgewaehlterSensor = sensoren.find((sensor) => sensor.id === sensorId);
 
   // intervall bei wechsel des sensors neu laden
   useEffect(() => {
@@ -61,13 +64,10 @@ export function SensorIntervalControl() {
     const sensor = sensoren.find((eintrag) => eintrag.id === sensorId);
     const name = sensor?.name ?? sensorId;
 
-    if (
-      !window.confirm(
-        `${name}: Sendeintervall auf ${intervall} Minuten ändern?`,
-      )
-    ) {
-      return;
-    }
+    // dialog schließen und mehrfaches senden verhindern
+    if (sendet) return;
+
+    dialogRef.current?.close();
 
     setSendet(true);
     setHinweis("");
@@ -165,7 +165,7 @@ export function SensorIntervalControl() {
       <button
         type="button"
         disabled={sendet}
-        onClick={() => void intervallSenden()}
+        onClick={() => dialogRef.current?.showModal()}
       >
         {sendet ? "Downlink wird gesendet..." : "Intervall ändern"}
       </button>
@@ -180,6 +180,55 @@ export function SensorIntervalControl() {
           {hinweis}
         </p>
       )}
+      <dialog
+        ref={dialogRef}
+        className="intern-bestaetigung"
+        aria-labelledby="intervall-dialog-titel"
+      >
+        <h3 id="intervall-dialog-titel">Intervalländerung bestätigen</h3>
+
+        <p>Möchtest du das Sendeintervall dieses Sensors wirklich ändern?</p>
+
+        <div className="intern-dialog-details">
+          <div>
+            <span>Sensor</span>
+            <strong>{ausgewaehlterSensor?.name ?? sensorId}</strong>
+          </div>
+
+          <div>
+            <span>Device-ID</span>
+            <strong>{sensorId}</strong>
+          </div>
+
+          <div>
+            <span>Neues Intervall</span>
+            <strong>{intervall} Minuten</strong>
+          </div>
+        </div>
+
+        <p className="intern-dialog-hinweis">
+          Die Änderung wird per LoRaWAN-Downlink an den Sensor übertragen.
+        </p>
+
+        <div className="intern-dialog-buttons">
+          <button
+            type="button"
+            className="intern-dialog-abbrechen"
+            autoFocus
+            onClick={() => dialogRef.current?.close()}
+          >
+            Abbrechen
+          </button>
+
+          <button
+            type="button"
+            disabled={sendet}
+            onClick={() => void intervallSenden()}
+          >
+            Bestätigen
+          </button>
+        </div>
+      </dialog>
     </article>
   );
 }

@@ -281,3 +281,86 @@
   color: #a9bcb0;
   font-size: 0.75rem;
 }
+
+/* bestätigungsdialog der sensorsteuerung */
+.intern-bestaetigung {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 26px;
+  box-sizing: border-box;
+  border: 1px solid #365948;
+  border-radius: 10px;
+  background: #132d21;
+  color: #edf4ef;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+}
+
+/* hintergrund abdunkeln */
+.intern-bestaetigung::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+.intern-bestaetigung h3 {
+  margin-bottom: 12px;
+}
+
+/* ausgewählten sensor und intervall anzeigen */
+.intern-dialog-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+  border: 1px solid #365948;
+  border-radius: 6px;
+  background: #183d2c;
+}
+
+.intern-dialog-details div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.intern-dialog-details span {
+  color: #a9bcb0;
+  font-size: 0.85rem;
+}
+
+.intern-dialog-details strong {
+  color: #edf4ef;
+  text-align: right;
+}
+
+.intern-dialog-details div:last-child strong {
+  color: #a9e9bb;
+}
+
+.intern-bestaetigung .intern-dialog-hinweis {
+  font-size: 0.8rem;
+  margin-bottom: 20px;
+}
+
+/* buttons nebeneinander */
+.intern-dialog-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.intern-dialog-buttons button {
+  flex: 1;
+  margin: 0;
+}
+
+.intern-dialog-buttons .intern-dialog-abbrechen {
+  background: transparent;
+  border: 1px solid #365948;
+}
+
+.intern-dialog-abbrechen:hover {
+  background: #193a2b;
+}

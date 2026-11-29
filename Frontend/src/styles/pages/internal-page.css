@@ -73,7 +73,7 @@
 .intern-grid {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -411,4 +411,165 @@
 
 .intern-aenderungsstatus.nicht_bestaetigt {
   color: #ef9292;
+}
+
+/* historie über die gesamte breite anzeigen */
+.intern-historie {
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* filter und aktualisieren-button */
+.intern-historie-filter {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.intern-historie-filter select {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #365948;
+  border-radius: 5px;
+  background: #183d2c;
+  color: #edf4ef;
+  font: inherit;
+}
+
+.intern-historie-filter button {
+  width: auto;
+  margin: 0;
+}
+
+/* tabelle bei kleinen bildschirmen scrollbar machen */
+.intern-historie-tabelle {
+  overflow-x: auto;
+  border: 1px solid #365948;
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+
+.intern-historie-tabelle table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.intern-historie-tabelle th,
+.intern-historie-tabelle td {
+  padding: 14px;
+  border-bottom: 1px solid #365948;
+  font-size: 0.85rem;
+}
+
+.intern-historie-tabelle th {
+  background: #183d2c;
+  color: #a9bcb0;
+}
+
+.intern-historie-tabelle tbody tr:hover {
+  background: #183d2c;
+}
+
+.intern-historie-tabelle tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* versandstatus farblich unterscheiden */
+.intern-historie-status {
+  font-weight: 600;
+}
+
+.intern-historie-status.an_broker_uebergeben {
+  color: #a9e9bb;
+}
+
+.intern-historie-status.versand_nicht_bestaetigt {
+  color: #ef9292;
+}
+
+.intern-historie-status.nicht_protokolliert,
+.intern-historie small {
+  color: #a9bcb0;
+}
+
+@media (max-width: 550px) {
+  .intern-historie-filter {
+    flex-direction: column;
+  }
+}
+
+/* navigationskarten kompakter darstellen */
+.intern-grid > .intern-karte:not(.intern-sensor-karte):not(.intern-historie) {
+  min-height: 230px;
+  box-sizing: border-box;
+}
+
+/* sensorsteuerung über die gesamte breite */
+.intern-sensor-karte {
+  grid-column: 1 / -1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* sensorsteuerung auf größeren bildschirmen zweispaltig */
+@media (min-width: 851px) {
+  .intern-sensor-felder {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  .intern-sensor-felder label[for="intern-sensor"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #intern-sensor {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .intern-sensor-felder label[for="intern-intervall"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #intern-intervall {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .intern-aktuelles-intervall {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .intern-letzte-aenderung {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+/* filter der historie kompakter darstellen */
+.intern-historie-filter {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.intern-historie-filter select {
+  max-width: 320px;
+  cursor: pointer;
+}
+
+@media (max-width: 550px) {
+  .intern-historie-filter {
+    align-items: stretch;
+  }
+
+  .intern-historie-filter select {
+    max-width: none;
+  }
 }

@@ -457,3 +457,55 @@ export async function holeSensorIntervall(
 
   return antwort.json();
 }
+
+export type IntervallHistorienEintrag = {
+  sensor_id: string;
+  sensor_name: string;
+  minuten: number;
+  benutzer: string;
+  zeitpunkt: string;
+  versandstatus:
+    | "an_broker_uebergeben"
+    | "versand_nicht_bestaetigt"
+    | "nicht_protokolliert";
+};
+
+export type IntervallHistorie = {
+  historie: IntervallHistorienEintrag[];
+  sensoren: {
+    id: string;
+    name: string;
+  }[];
+};
+
+// historie der bisherigen intervalländerungen abrufen
+export async function holeIntervallHistorie(
+  sensorId = "",
+  signal?: AbortSignal,
+): Promise<IntervallHistorie> {
+  const token = localStorage.getItem("access_token");
+
+  const parameter = sensorId
+    ? `?sensor_id=${encodeURIComponent(sensorId)}`
+    : "";
+
+  const antwort = await fetch(
+    `${API_URL}/api/sensor-interval/history${parameter}`,
+    {
+      signal,
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+  );
+
+  if (!antwort.ok) {
+    throw new Error(
+      await extrahiereFehlermeldung(
+        antwort,
+        "Intervallhistorie konnte nicht geladen werden.",
+      ),
+    );
+  }
+
+  return antwort.json();
+}

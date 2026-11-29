@@ -51,14 +51,23 @@ class DBConnector:
             print(f"influxdb ist gerade nicht erreichbar: {error}")
             return False
 
-        # erfolgreiche übergabe eines downlinks speichern
-    def speichere_intervallaenderung(self, sensor_id, minuten, zeitpunkt):
+    # downlink und versandstatus speichern
+    def speichere_intervallaenderung(
+        self,
+        sensor_id,
+        minuten,
+        zeitpunkt,
+        benutzer="unbekannt",
+        versandstatus="an_broker_uebergeben",
+    ):
         self._check_settings()
 
         punkt = (
             Point("sensor_interval_changes")
             .tag("controlled_sensor_id", sensor_id)
             .field("requested_interval_minutes", minuten)
+            .field("benutzer", benutzer)
+            .field("versandstatus", versandstatus)
             .time(zeitpunkt)
         )
 
@@ -70,19 +79,53 @@ class DBConnector:
                     record=punkt,
                 )
 
-    # letzte intervalländerung eines sensors abrufen
-    def hole_letzte_intervallaenderung(self, sensor_id):
+    # bisherige intervalländerungen aus influx holen
+    def hole_intervallhistorie(
+        self,
+        sensor_id=None,
+        nur_bestaetigt=False,
+        limit=50,
+    ):
         self._check_settings()
+
+        sensor_filter = ""
+
+        if sensor_id:
+            sensor_filter = (
+                f"|> filter(fn: (r) => "
+                f"r.controlled_sensor_id == {self._text(sensor_id)})"
+            )
+
+        status_filter = ""
+
+        if nur_bestaetigt:
+            status_filter = '''
+  |> filter(fn: (r) =>
+      if exists r.versandstatus then
+          r.versandstatus == "an_broker_uebergeben"
+      else true
+  )
+'''
 
         query = f'''
 from(bucket: {self._text(self.bucket)})
   |> range(start: 1970-01-01T00:00:00Z)
   |> filter(fn: (r) => r._measurement == "sensor_interval_changes")
-  |> filter(fn: (r) => r.controlled_sensor_id == {self._text(sensor_id)})
-  |> filter(fn: (r) => r._field == "requested_interval_minutes")
-  |> group(columns: [])
+  {sensor_filter}
+  |> filter(fn: (r) =>
+      r._field == "requested_interval_minutes" or
+      r._field == "benutzer" or
+      r._field == "versandstatus"
+  )
+  |> pivot(
+      rowKey: ["_time"],
+      columnKey: ["_field"],
+      valueColumn: "_value"
+  )
+  |> filter(fn: (r) => exists r.requested_interval_minutes)
+  {status_filter}
   |> sort(columns: ["_time"], desc: true)
-  |> limit(n: 1)
+  |> limit(n: {int(limit)})
 '''
 
         with self._client() as client:
@@ -91,14 +134,46 @@ from(bucket: {self._text(self.bucket)})
                 org=self.org,
             )
 
+        historie = []
+
         for table in tables:
             for record in table.records:
-                return {
-                    "minuten": int(record.get_value()),
-                    "gesendet_am": record.get_time().isoformat(),
-                }
+                werte = record.values
 
-        return None
+                historie.append({
+                    "sensor_id": werte["controlled_sensor_id"],
+                    "minuten": int(werte["requested_interval_minutes"]),
+                    "benutzer": werte.get("benutzer") or "Unbekannt",
+                    "versandstatus": (
+                        werte.get("versandstatus")
+                        or "nicht_protokolliert"
+                    ),
+                    "zeitpunkt": record.get_time().isoformat(),
+                })
+
+        # neueste einträge zuerst
+        historie.sort(
+            key=lambda eintrag: eintrag["zeitpunkt"],
+            reverse=True,
+        )
+
+        return historie[:limit]
+
+    # letzte erfolgreiche mqtt-übergabe eines sensors holen
+    def hole_letzte_intervallaenderung(self, sensor_id):
+        historie = self.hole_intervallhistorie(
+            sensor_id,
+            nur_bestaetigt=True,
+            limit=1,
+        )
+
+        if not historie:
+            return None
+
+        return {
+            "minuten": historie[0]["minuten"],
+            "gesendet_am": historie[0]["zeitpunkt"],
+        }
     
     def get_latest_values_by_id(self, sensor_id):
         # holt die neuesten werte für eine einzelne sensor-id aus influx

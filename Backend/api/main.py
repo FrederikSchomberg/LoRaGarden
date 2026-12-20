@@ -18,6 +18,7 @@ from sensor_interval import (
     ermittle_sendeintervall,
     pruefe_intervallaenderung,
 )
+import json
 
 
 # die ids bleiben metadaten, die influx-abfrage läuft über tag "name"
@@ -44,7 +45,7 @@ SENSORS = {
         "place": "Botanischer Garten",
         "bed": "Carla",
         "bed_position": "Unten",
-        "substrate": "10 % Pflanzenkohle"
+        "substrate": "10 % Pflanzenkohle",
     },
     "00612B1F": {
         "city": "Bochum",
@@ -52,24 +53,48 @@ SENSORS = {
         "place": "Botanischer Garten",
         "bed": "Carla",
         "bed_position": "Oben",
-        "substrate": "10 % Pflanzenkohle"
+        "substrate": "10 % Pflanzenkohle",
     },
     "0060294E": {
-		"city": "Bochum",
-		"area": "RUB",
-		"place": "Botanischer Garten",
-		"bed": "Ilse",
-		"bed_position": "Unten",
-        "substrate": "Sand"
-		},
+        "city": "Bochum",
+        "area": "RUB",
+        "place": "Botanischer Garten",
+        "bed": "Ilse",
+        "bed_position": "Unten",
+        "substrate": "Sand",
+    },
     "0060294A": {
-            "city": "Bochum",
-            "area": "RUB",
-            "place": "Botanischer Garten",
-            "bed": "Ilse",
-            "bed_position": "Oben",
-            "substrate": "Sand",
-        }
+        "city": "Bochum",
+        "area": "RUB",
+        "place": "Botanischer Garten",
+        "bed": "Ilse",
+        "bed_position": "Oben",
+        "substrate": "Sand",
+    },
+    # Neuer Standort: BOase. Diese Sensoren sind keine Positionen der
+    # bisherigen Beete und werden deshalb nicht in BEDS eingetragen.
+    "00612240": {
+        "city": "Bochum",
+        "area": "RUB",
+        "place": "BOase",
+        "bed": "BBB",
+        "bed_position": "Oben",
+        "substrate": "Sand",
+        "display_name": "E01-LB",
+        "sensor_type": "E01-LB",
+        "measurements": ["soil_moisture", "soil_temperature", "soil_ec"],
+    },
+    "00603595": {
+        "city": "Bochum",
+        "area": "RUB",
+        "place": "BOase",
+        "bed": "PH",
+        "bed_position": "Oben",
+        "substrate": "Sand",
+        "display_name": "SPH01-LB",
+        "sensor_type": "SPH01-LB",
+        "measurements": ["soil_ph", "soil_temperature"],
+    },
 }
 
 
@@ -408,6 +433,7 @@ async def get_bed(bed_name: str, bed_position: str):
 async def get_dashboard():
     # behält die alte dashboard-url, liefert jetzt aber influx-daten statt mqtt
     all_db_data = query_all_sensors_from_database()
+    
     beds = []
     for bed_name, bed_config in BEDS.items():
         beds.append(build_bed_response(bed_name, bed_config, all_db_data))
@@ -681,7 +707,10 @@ async def get_interval_history(
         metadaten = SENSORS.get(eintrag["sensor_id"])
 
         eintrag["sensor_name"] = (
-            f"{metadaten['bed']} {metadaten['bed_position']}"
+            metadaten.get(
+                "display_name",
+                f"{metadaten['bed']} {metadaten['bed_position']}",
+            )
             if metadaten
             else eintrag["sensor_id"]
         )
@@ -691,7 +720,10 @@ async def get_interval_history(
         "sensoren": [
             {
                 "id": sid,
-                "name": f"{daten['bed']} {daten['bed_position']}",
+                "name": daten.get(
+                    "display_name",
+                    f"{daten['bed']} {daten['bed_position']}",
+                ),
             }
             for sid, daten in SENSORS.items()
         ],

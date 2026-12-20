@@ -2,6 +2,8 @@ export type Messwerte = {
   soil_temperature: number | null;
   soil_moisture: number | null;
   soil_ec: number | null;
+  /** Boden-pH; nur bei Sensoren mit pH-Messung vorhanden. */
+  soil_ph?: number | null;
   battery_voltage: number | null;
 };
 

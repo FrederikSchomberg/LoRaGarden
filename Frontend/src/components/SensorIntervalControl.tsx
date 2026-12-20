@@ -4,12 +4,22 @@ import { holeSensorIntervall, setzeSensorIntervall } from "../api";
 import type { SensorIntervall } from "../api";
 import radioTowerIcon from "../assets/radio-tower.svg";
 
-const sensoren = beispielDaten.beds.flatMap((beet) =>
-  beet.sensors.map((sensor) => ({
-    id: sensor.sensor_id,
-    name: `${sensor.bed} ${sensor.bed_position}`,
-  })),
-);
+const sensoren = [
+  ...beispielDaten.beds.flatMap((beet) =>
+    beet.sensors.map((sensor) => ({
+      id: sensor.sensor_id,
+      name: `${sensor.bed} ${sensor.bed_position}`,
+    })),
+  ),
+  {
+    id: "00612240",
+    name: "SE01-LB - BOase",
+  },
+  {
+    id: "00603595",
+    name: "SPH01-LB – BOase",
+  },
+];
 
 const intervalle = [5, 10, 15, 20, 25, 30];
 

@@ -12,7 +12,6 @@ from influxdb_client.client.write_api import SYNCHRONOUS
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(ENV_PATH)
 
-
 class DBConnector:
     def __init__(self):
         # holt die komplette influx-konfiguration aus der .env
@@ -29,6 +28,9 @@ class DBConnector:
                         "soil_temperature": os.getenv("INFLUX_FIELD_TEMPERATURE", ""),
                         "soil_moisture": os.getenv("INFLUX_FIELD_SOIL_MOISTURE", ""),
                         "soil_ec": os.getenv("INFLUX_FIELD_SOIL_EC", ""),
+                        # Optionales Feld für SPH01-LB; bei Bedarf in der .env
+                        # auf den tatsächlichen _field-Namen der InfluxDB setzen.
+                        "soil_ph": os.getenv("INFLUX_FIELD_SOIL_PH", "soil_ph"),
                         "battery_voltage": os.getenv("INFLUX_FIELD_BATTERY_VOLTAGE", ""),
                     }
 
@@ -360,7 +362,7 @@ from(bucket: {self._text(self.bucket)})
                     "INFLUX_FIELD_BATTERY_VOLTAGE": self.fields["battery_voltage"],
                 }
         missing = [
-                    name for name, value in settings.items() if not value
+                    name for name, value in settings.items() if not value or not str(value).strip()
                 ]
 
         # zeigt direkt an, welche zeile in der .env noch fehlt
@@ -391,6 +393,8 @@ from(bucket: {self._text(self.bucket)})
             "soil_moisture": "soil_moisture",
             "conductivity": "soil_ec",
             "soil_ec": "soil_ec",
+            "ph": "soil_ph",
+            "soil_ph": "soil_ph",
         }
 
         if fields:

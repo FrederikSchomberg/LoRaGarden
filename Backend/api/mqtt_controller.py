@@ -25,7 +25,12 @@ def sende_intervall_downlink(sensor_id: str, minuten: int) -> dict:
     port = int(os.getenv("DOWNLINK_MQTT_PORT", "1888"))
     benutzer = os.getenv("DOWNLINK_MQTT_USER", "")
     passwort = os.getenv("DOWNLINK_MQTT_PASSWORD", "")
-    gateway_id = os.getenv("DOWNLINK_GATEWAY_ID", "")
+    # Bei mehreren Standorten kann jeder Sensor einem eigenen Gateway zugeordnet sein.
+    # Beispiel: DOWNLINK_GATEWAY_ID_00612240=...
+    gateway_id = os.getenv(
+        f"DOWNLINK_GATEWAY_ID_{sensor_id}",
+        os.getenv("DOWNLINK_GATEWAY_ID", ""),
+    )
 
     if not all((host, benutzer, passwort, gateway_id)):
         raise DownlinkFehler(
